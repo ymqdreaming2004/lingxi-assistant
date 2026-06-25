@@ -19,7 +19,7 @@ from langchain_community.chat_models import ChatTongyi
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field, ValidationError
 
-from config import get_config
+from backend.config import get_config
 
 
 # ─────────────────────────────────────────────────────────────
@@ -66,10 +66,14 @@ INTENT_PROMPT = ChatPromptTemplate.from_messages([
      "- confidence 为 0~1 的小数。\n"
      "\n"
      "意图判断规则：\n"
+     "- 如果用户提到【图片】【照片】【截图】【发票】【文档图片】【这张图】【这个图片】【识别】等，用 vision_extract\n"
      "- 如果用户提到【数据分析】【统计】【画图】【CSV】【表格】等，用 data_agent\n"
-     "- 如果用户提到【图片】【发票】【截图】【识别】【照片】等，用 vision_extract\n"
      "- 如果用户提到【文档】【PDF】【手册】【规定】【制度】【知识库】等，用 rag_qa\n"
-     "- 其他情况用 general\n"),
+     "- 其他情况用 general\n"
+     "\n"
+     "特别注意：\n"
+     "- 当用户说'这个图片''这张图''这张照片'时，即使没有明确说'识别'，也应该用 vision_extract\n"
+     "- 当用户上传了文件并提问时，优先根据文件类型判断意图\n"),
     
     ("human", 
      "用户输入：用条形图展示 furnishingstatus 各类别的数量分布\n"

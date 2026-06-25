@@ -85,6 +85,39 @@ class AppConfig:
     )
     
     # ─────────────────────────────────────────────────────────────
+    # 记忆模块配置（多轮对话）
+    # ─────────────────────────────────────────────────────────────
+    memory_max_tokens: int = field(
+        default_factory=lambda: int(os.getenv("MEMORY_MAX_TOKENS", "4000"))
+    )
+    """对话历史注入 prompt 的最大 token 数（含摘要）。"""
+    
+    memory_max_turns: int = field(
+        default_factory=lambda: int(os.getenv("MEMORY_MAX_TURNS", "20"))
+    )
+    """保留的最近轮次上限（每轮 = user + assistant 各一条）。"""
+    
+    memory_db_path: str = field(
+        default_factory=lambda: os.getenv("MEMORY_DB_PATH", ".memory/conversations.db")
+    )
+    """SQLite 数据库文件路径。"""
+    
+    memory_summary_enabled: bool = field(
+        default_factory=lambda: os.getenv("MEMORY_SUMMARY_ENABLED", "true").lower() == "true"
+    )
+    """是否启用对话自动摘要功能。"""
+    
+    memory_summary_model: str = field(
+        default_factory=lambda: os.getenv("MEMORY_SUMMARY_MODEL", "qwen-turbo")
+    )
+    """生成摘要使用的模型（推荐轻量级，节省成本）。"""
+    
+    memory_summary_max_chars: int = field(
+        default_factory=lambda: int(os.getenv("MEMORY_SUMMARY_MAX_CHARS", "200"))
+    )
+    """摘要的最大字符数。"""
+    
+    # ─────────────────────────────────────────────────────────────
     # Agent 配置
     # ─────────────────────────────────────────────────────────────
     agent_recursion_limit: int = field(

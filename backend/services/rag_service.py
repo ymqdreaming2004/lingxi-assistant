@@ -22,8 +22,8 @@ from langchain_community.embeddings import DashScopeEmbeddings
 from langchain_community.vectorstores import Chroma
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-from config import get_config
-from trace import Trace
+from backend.config import get_config
+from backend.trace import Trace
 
 
 class RagService:
@@ -167,19 +167,26 @@ class RagService:
         self,
         question: str,
         context: str,
+        conversation_context: str = "",
         trace: Optional[Trace] = None,
     ) -> str:
         """根据上下文生成答案。
-        
+
         Args:
             question: 用户问题
-            context: 检索到的上下文
+            context: 检索到的文档上下文
+            conversation_context: 对话历史上下文（用于多轮追问）
             trace: 可选的 Trace 实例
-            
+
         Returns:
             str: 生成的答案
         """
-        prompt = f"""根据以下文档内容回答问题。
+        # 构造 prompt（注入对话上下文）
+        conv_section = ""
+        if conversation_context:
+            conv_section = f"[对话上下文]\n以下是用户之前与助手的对话，当前问题是此对话的延续：\n{conversation_context}\n\n"
+
+        prompt = f"""{conv_section}根据以下文档内容回答问题。
 
 文档内容：
 {context}
@@ -190,14 +197,16 @@ class RagService:
 1. 只根据文档内容回答，不要编造
 2. 如果文档中没有相关信息，请说"文档中未找到相关信息"
 3. 在答案中标注来源（如"根据文档第X页..."）
-"""
-        
+4. 如果问题涉及对话上下文中提到的内容，请结合上下文理解问题"""
+        if conversation_context:
+            prompt += "\n5. 注意：用户的问题可能是对之前检索结果的追问，请结合对话上下文理解"
+
         resp = self.llm.invoke(prompt)
         answer = resp.content if isinstance(resp.content, str) else resp.content[0].get("text", "")
-        
+
         if trace:
             trace.mark("generation", True, {"answer_chars": len(answer)})
-        
+
         return answer
     
     def ask(
@@ -205,25 +214,27 @@ class RagService:
         question: str,
         collection: str = "default",
         k: Optional[int] = None,
+        conversation_context: str = "",
         trace: Optional[Trace] = None,
     ) -> Dict[str, Any]:
         """完整的 RAG 问答流程：检索 + 生成。
-        
+
         Args:
             question: 用户问题
             collection: 集合名称
             k: 返回的文档数量
+            conversation_context: 对话历史上下文
             trace: 可选的 Trace 实例
-            
+
         Returns:
-            dict: {"answer": 答案, "citations": 引用列表, "trace": trace数据}
+            dict: {"answer": 答案, "citations": 引用列表}
         """
         # 检索
         retrieved = self.retrieve(question, collection, k, trace)
-        
-        # 生成
-        answer = self.generate(question, retrieved["context"], trace)
-        
+
+        # 生成（注入对话上下文）
+        answer = self.generate(question, retrieved["context"], conversation_context, trace)
+
         return {
             "answer": answer,
             "citations": retrieved["citations"],
@@ -233,17 +244,19 @@ class RagService:
         self,
         question: str,
         pdf_bytes: bytes,
+        conversation_context: str = "",
         trace: Optional[Trace] = None,
     ) -> Dict[str, Any]:
         """一次性 RAG：上传 PDF + 提问（不持久化）。
-        
+
         适用于：用户临时上传一个 PDF 问问题，不需要持久化。
-        
+
         Args:
             question: 用户问题
             pdf_bytes: PDF 文件的字节内容
+            conversation_context: 对话历史上下文
             trace: 可选的 Trace 实例
-            
+
         Returns:
             dict: {"answer": 答案, "citations": 引用列表}
         """
@@ -251,28 +264,28 @@ class RagService:
         with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
             tmp.write(pdf_bytes)
             tmp_path = tmp.name
-        
+
         try:
             # 加载 + 切分
             docs = PyMuPDFLoader(tmp_path).load()
             chunks = self.splitter.split_documents(docs)
-            
+
             if trace:
                 trace.mark("split", True, {"chunks": len(chunks)})
-            
+
             # 向量化（内存中，不持久化）
             store = Chroma.from_documents(chunks, self.embeddings)
-            
+
             if trace:
                 trace.mark("embed", True, {})
-            
+
             # 检索
             retriever = store.as_retriever(search_kwargs={"k": self.cfg.retrieval_k})
             results = retriever.invoke(question)
-            
+
             if trace:
                 trace.mark("retrieval", True, {"docs_found": len(results)})
-            
+
             # 构造上下文和引用
             context = "\n\n".join([doc.page_content for doc in results])
             citations = [
@@ -283,10 +296,10 @@ class RagService:
                 }
                 for doc in results
             ]
-            
-            # 生成答案
-            answer = self.generate(question, context, trace)
-            
+
+            # 生成答案（注入对话上下文）
+            answer = self.generate(question, context, conversation_context, trace)
+
             return {
                 "answer": answer,
                 "citations": citations,

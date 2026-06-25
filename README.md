@@ -1,377 +1,417 @@
-# 🤖 SynapseAI - 灵犀智助
+# 🤖 灵犀智助 · Lingxi Intelligent Assistant
 
 > **企业级 AI 智能助手平台 | Enterprise AI Copilot Platform**
 
-[![Python](https://img.shields.io/badge/Python-3.12+-blue.svg)](https://www.python.org/)[![FastAPI](https://img.shields.io/badge/FastAPI-0.104+-green.svg)](https://fastapi.tiangolo.com/)[![Streamlit](https://img.shields.io/badge/Streamlit-1.28+-red.svg)](https://streamlit.io/)[![LangChain](https://img.shields.io/badge/LangChain-1.0+-orange.svg)](https://www.langchain.com/)[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+![Python](https://img.shields.io/badge/Python-3.12+-blue.svg)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.104+-green.svg)
+![Streamlit](https://img.shields.io/badge/Streamlit-1.28+-red.svg)
+![LangChain](https://img.shields.io/badge/LangChain-0.1+-orange.svg)
+![Version](https://img.shields.io/badge/version-2.0-memory增强-blue)
 
-* * *
+---
 
-## 项目简介
+## 📖 项目简介
 
-**SynapseAI（灵犀智助）** 是一个企业级 AI 智能助手平台，采用前后端分离架构，整合了 **RAG 检索增强生成**、**数据分析 Agent**、**视觉理解** 和 **意图识别路由** 四大核心能力。
+**灵犀智助**是一个企业级 AI 智能助手平台，采用**前后端分离架构**，通过**意图识别路由**将用户自然语言精准分发到对应能力链路，整合了 **RAG 检索增强问答**、**数据分析 Agent**、**视觉信息提取** 和 **多轮对话记忆** 四大核心能力。
 
-项目基于 LangChain 框架开发，通过智能意图识别将用户自然语言输入精准路由到对应的处理链路，实现可控、可观测、可扩展的企业级 AI 应用。
+项目基于 LangChain 框架开发，遵循「**先结构化，再回答**」的设计哲学——让模型先输出可执行的结构化合同（意图/槽位/置信度），再据此路由，实现**可控、可观测、可扩展、可兜底**的企业级 AI 应用。
 
 ### ✨ 核心特性
 
-* 🎯 **智能意图识别** - 将用户输入解析为结构化 JSON（intent/slots/confidence）
-* 📚 **RAG 问答系统** - 基于 PDF 文档的向量检索与引用回答
-* **数据分析 Agent** - 自然语言转 Pandas 代码，自动生成图表
-* ️ **视觉信息提取** - 从图片中提取结构化数据
-* 🔍 **全链路 Trace** - 每个请求生成 trace_id，记录各阶段耗时和错误
-* ️ **前后端分离** - RESTful API 架构，易于扩展和部署
+- 🎯 **智能意图识别** — 自然语言 → 结构化 JSON（intent/slots/confidence），支持多意图
+- 📚 **RAG 文档问答** — PDF 向量检索 + 带引用溯源的答案生成
+- 📊 **数据分析 Agent** — 自然语言 → Pandas 代码 → 执行结果 + 可视化图表
+- 🖼️ **视觉信息提取** — 通义千问 VL 识别图片，输出结构化 JSON
+- 🧠 **多轮对话记忆** — SQLite 持久化 + Token 感知裁剪 + LLM 自动摘要（v2.0）
+- 🔍 **全链路 Trace** — 每个请求生成 trace_id，记录各阶段耗时与错误分类
 
-* * *
+---
 
 ## 🏗️ 系统架构
 
-    ┌─────────────────────────────────────────────────────────────────────┐
-    │  前端层: frontend/app.py (Streamlit)                                 │
-    │       ↓ HTTP                                                        │
-    │  API 层: backend/main.py (FastAPI)                                  │
-    │       ↓                                                             │
-    │  Service 层:                                                        │
-    │  ┌─────────────┬─────────────┬─────────────┬─────────────         │
-    │  │IntentService│ RagService  │AgentService │VisionService│         │
-    │  └─────────────┴─────────────┴─────────────┴─────────────         │
-    │       ↓                                                             │
-    │  基础设施: Chroma 向量库 / DashScope API / TraceManager             │
-    └─────────────────────────────────────────────────────────────────────┘
+```
+┌─────────────────────────────────────────────────────────────────┐
+│  前端层：frontend/app.py (Streamlit)                              │
+│  侧边栏对话管理 · 聊天交互 · 文件上传（CSV/PDF/图片）              │
+│       ↓ HTTP                                                      │
+│  API 层：backend/main.py (FastAPI)                                │
+│  统一 /chat 入口 · 对话记忆管理端点 · 原子能力端点                  │
+│       ↓                                                           │
+│  Service 层（backend/services/）：                                │
+│  ┌──────────────┬──────────────┬──────────────┬──────────────┐  │
+│  │IntentService │ RagService   │AgentService  │VisionService │  │
+│  │  意图识别     │  RAG 问答    │  数据分析    │  视觉提取    │  │
+│  └──────────────┴──────────────┴──────────────┴──────────────┘  │
+│              + MemoryService（多轮对话记忆，v2.0）                 │
+│       ↓                                                           │
+│  基础设施：DashScope(通义千问) · Chroma 向量库 · SQLite 对话库     │
+│           · TraceManager 全链路追踪                                │
+└─────────────────────────────────────────────────────────────────┘
+```
 
-### 架构设计思想
+### 架构设计思想：为什么「先结构化，再回答」？
 
-**为什么"先结构化，再回答"？**
+1. **可控** — 明确知道模型要做什么（intent），避免自由发挥
+2. **可观测** — 每一步都有 trace，出错能快速定位
+3. **可扩展** — 新增能力只需添加一个 intent 分支
+4. **可兜底** — 低置信度可转人工或提示用户换问法
 
-1. **可控** - 明确知道模型要做什么（intent），避免自由发挥
-2. **可观测** - 每一步都有 trace，出错能快速定位
-3. **可扩展** - 新增能力只需添加一个 intent 分支
-4. **可兜底** - 低置信度可转人工或提示用户换问法
+---
 
-* * *
+## 📁 项目结构
+
+```
+lingxi-intelligent-assistant/
+├── backend/                          # 后端服务（FastAPI + Services）
+│   ├── main.py                       # API 启动入口 + 所有端点 + 服务延迟初始化
+│   ├── config.py                     # AppConfig 配置类（单例，全部环境变量驱动）
+│   ├── models.py                     # Pydantic 数据模型（Conversation/Message/请求响应）
+│   ├── memory_db.py                  # SQLite DDL 与连接工厂（conversations + messages）
+│   ├── trace.py                      # 全链路 Trace（trace_id + 分阶段耗时 + 错误分类）
+│   ├── requirements.txt              # 后端依赖
+│   └── services/                     # 业务逻辑层（每个能力一个 Service）
+│       ├── __init__.py               # 统一导出 5 个 Service
+│       ├── intent_service.py         # 意图识别：LLM 输出结构化 JSON 合同
+│       ├── rag_service.py            # RAG：PDF→切分→Chroma→检索→带引用生成
+│       ├── agent_service.py          # 数据分析：自然语言→Pandas 代码→exec 执行
+│       ├── vision_service.py         # 视觉：图片→结构化 JSON→答案
+│       └── memory_service.py         # 多轮对话记忆：CRUD + Token 裁剪 + LLM 摘要
+│
+├── frontend/
+│   ├── app.py                        # Streamlit 前端（对话管理 + 聊天 + 文件上传）
+│   └── requirements.txt
+│
+├── docs/                             # 设计文档
+│   ├── PROJECT_INDEX.md              # 项目索引（新人上手导航）
+│   ├── intent-cascade-design.md      # 意图识别级联方案设计
+│   └── memory-refactor-v2.md         # v2.0 记忆重构完整文档
+│
+├── .memory/                          # 运行时：SQLite 对话库（gitignore）
+│   └── conversations.db
+├── .chroma/                          # 运行时：Chroma 向量库（gitignore）
+│
+├── chatbot.py / chatbot_copy.py      # ⚠️ 早期单体版（历史参考，勿改）
+├── main.py                           # ⚠️ 教学版 Capstone（历史参考）
+├── check_db.py                       # 🔧 数据库调试脚本
+├── requirements.txt                  # 根级依赖（后端依赖并集）
+├── pyproject.toml                    # Python 项目元信息
+├── .gitignore
+└── README.md
+```
+
+---
 
 ## 🛠️ 技术栈
 
-### 后端技术栈
+### 后端
 
-| 类别          | 技术               | 版本         | 说明               |
-| ----------- | ---------------- | ---------- | ---------------- |
-| **Web 框架**  | FastAPI          | >= 0.104.0 | 高性能异步 Web API 框架 |
-| **API 服务器** | Uvicorn          | >= 0.24.0  | ASGI 服务器         |
-| **AI 框架**   | LangChain        | >= 0.1.0   | 大语言应用开发框架        |
-| **LLM SDK** | DashScope        | >= 1.14.0  | 通义千问 API 客户端     |
-| **向量数据库**   | ChromaDB         | >= 0.4.0   | 嵌入式向量数据库         |
-| **数据处理**    | Pandas           | >= 2.0.0   | 数据分析库            |
-| **数值计算**    | NumPy            | >= 1.24.0  | 科学计算库            |
-| **数据校验**    | Pydantic         | >= 2.0.0   | 数据验证和序列化         |
-| **文档解析**    | PyMuPDF          | >= 1.23.0  | PDF 文档处理         |
-| **环境变量**    | python-dotenv    | >= 1.0.0   | 环境变量管理           |
-| **文件上传**    | python-multipart | >= 0.0.6   | 文件上传支持           |
+| 类别 | 技术 | 说明 |
+|------|------|------|
+| **Web 框架** | FastAPI + Uvicorn | 高性能异步 Web API |
+| **AI 框架** | LangChain + langchain-community | 大语言应用开发 |
+| **LLM SDK** | DashScope（通义千问） | qwen-max / qwen-turbo / qwen-vl-max |
+| **向量数据库** | ChromaDB | 嵌入式向量库，RAG 文档检索 |
+| **对话存储** | SQLite（内置 sqlite3） | 零外部依赖，对话持久化 |
+| **数据处理** | Pandas / NumPy / Matplotlib | 数据分析 Agent |
+| **文档解析** | PyMuPDF | PDF 加载与切分 |
+| **数据校验** | Pydantic v2 | 类型安全的请求/响应模型 |
+| **Token 计数** | tiktoken | 多轮对话 token 感知裁剪 |
 
-### 前端技术栈
+### 前端
 
-| 类别           | 技术            | 版本        | 说明              |
-| ------------ | ------------- | --------- | --------------- |
-| **Web UI**   | Streamlit     | >= 1.28.0 | Python Web 应用框架 |
-| **HTTP 客户端** | Requests      | >= 2.31.0 | API 调用          |
-| **数据处理**     | Pandas        | >= 2.0.0  | 数据展示            |
-| **环境变量**     | python-dotenv | >= 1.0.0  | 配置管理            |
+| 类别 | 技术 | 说明 |
+|------|------|------|
+| **Web UI** | Streamlit | Python Web 应用框架 |
+| **HTTP 客户端** | Requests | 调用后端 RESTful API |
+| **数据展示** | Pandas | 分析结果展示 |
 
 ### 运行环境
 
-* **Python**: >= 3.12
-* **操作系统**: Windows / Linux / macOS
-* **API 密钥**: DashScope API Key / OpenAI API Key（可选）
+- **Python**: >= 3.12
+- **操作系统**: Windows / Linux / macOS
+- **API 密钥**: DashScope API Key（通义千问）
 
-* * *
-
-## 项目结构
-
-    SynapseAI/
-    ├── backend/               # 后端服务（FastAPI + Services）
-    │   ├── main.py            # API 启动入口
-    │   ├── config.py          # 配置管理
-    │   ├── trace.py           # 全链路 Trace
-    │   ├── services/          # 业务逻辑层
-    │   │   ├── __init__.py
-    │   │   ├── intent_service.py   # 意图识别服务
-    │   │   ├── rag_service.py      # RAG 服务
-    │   │   ├── agent_service.py    # 数据分析服务
-    │   │   └── vision_service.py   # 视觉服务
-    │   ├── requirements.txt   # 后端依赖
-    │   └── .env.example       # 后端环境变量示例
-    ── frontend/              # 前端界面（Streamlit）
-    │   ├── app.py             # Streamlit 前端（通过 HTTP 访问后端 API）
-    │   ├── requirements.txt   # 前端依赖
-    │   ── .env.example       # 前端环境变量示例
-    ├── data/                  # 数据目录
-    │   ├── documents/         # 文档存储
-    │   └── uploads/          # 上传文件临时目录
-    ├── pyproject.toml         # Python 项目配置
-    ├── uv.lock               # uv 依赖锁定文件
-    └── README.md             # 项目说明文档
-
-* * *
+---
 
 ## 🚀 快速开始
 
-### 环境要求
-
-* Python 3.12+
-* pip 或 uv 包管理器
-* DashScope API Key（通义千问）
-
 ### 1. 安装依赖
 
-    # 使用 pip
-    pip install -r backend/requirements.txt
-    pip install -r frontend/requirements.txt
-    
-    # 或使用 uv（推荐）
-    uv pip install -r backend/requirements.txt
-    uv pip install -r frontend/requirements.txt
+```bash
+# 后端依赖
+pip install -r backend/requirements.txt
+
+# 前端依赖
+pip install -r frontend/requirements.txt
+```
 
 ### 2. 配置环境变量
 
-    # 后端配置
-    cd backend
-    cp .env.example .env
-    # 在 .env 中填入 DASHSCOPE_API_KEY
-    
-    # 前端配置
-    cd ../frontend
-    cp .env.example .env
-    # 配置 API_BASE_URL（默认 http://localhost:8000）
+创建 `backend/.env` 文件（或在环境中配置）：
+
+```bash
+# 必填
+DASHSCOPE_API_KEY=your_dashscope_api_key_here
+
+# 模型配置（可选，有默认值）
+LLM_MODEL=qwen-max          # 主对话/RAG/Agent 模型
+INTENT_MODEL=qwen-turbo     # 意图识别（轻量省成本）
+VISION_MODEL=qwen-vl-max    # 视觉模型
+EMBEDDING_MODEL=text-embedding-v2
+```
+
+> 完整配置项见下方 [配置项说明](#️-配置项说明) 章节。
 
 ### 3. 启动服务
 
-**终端 1 - 启动后端 API：**
-    cd backend
-    uvicorn main:app --port 8000 --reload
+**终端 1 — 启动后端 API：**
 
-**终端 2 - 启动前端 UI：**
-    cd frontend
-    streamlit run app.py
+```bash
+cd backend
+uvicorn main:app --port 8000 --reload
+```
+
+**终端 2 — 启动前端 UI：**
+
+```bash
+cd frontend
+streamlit run app.py
+```
 
 ### 4. 访问应用
 
-* **前端界面**: http://localhost:8501
-* **API 文档**: http://localhost:8000/docs
-* **ReDoc 文档**: http://localhost:8000/redoc
+- **前端界面**: http://localhost:8501
+- **API 文档（Swagger）**: http://localhost:8000/docs
+- **ReDoc 文档**: http://localhost:8000/redoc
 
-* * *
-
-## API 接口
-
-| 端点                  | 方法   | 说明                   | 请求参数                    |
-| ------------------- | ---- | -------------------- | ----------------------- |
-| `/health`           | GET  | 健康检查                 | -                       |
-| `/intent/recognize` | POST | 意图识别                 | question (str)          |
-| `/rag/ingest`       | POST | 导入 PDF 到向量库          | file (PDF)              |
-| `/rag/ask`          | POST | RAG 问答               | question, collection, k |
-| `/rag/ask_with_pdf` | POST | 一次性 RAG（上传 PDF + 提问） | file, question          |
-| `/agent/analyze`    | POST | 数据分析                 | file (CSV), question    |
-| `/vision/extract`   | POST | 图片信息提取               | file (Image), question  |
-
-### 意图识别示例
-
-**请求：**
-    curl -X POST http://localhost:8000/intent/recognize \
-      -H "Content-Type: application/json" \
-      -d '{"question": "员工手册里病假最多几天？"}'
-
-**响应：**
-    {
-      "intent": ["rag_qa"],
-      "slots": {
-        "query": "员工病假最多几天？",
-        "file_path": "?",
-        "image_path": "?"
-      },
-      "confidence": 0.85,
-      "route_description": "检测到 RAG 问答意图，将检索知识库回答",
-      "trace": {
-        "trace_id": "t-abc123",
-        "events": [...],
-        "total_ms": 1200,
-        "ok": true
-      }
-    }
-
-* * *
+---
 
 ## 🎯 核心能力
 
-### 1. 意图识别路由
+### 1. 智能意图识别路由
 
-将用户自然语言输入解析为结构化 JSON：
-    {
-      "intent": ["rag_qa"],
-      "slots": {
-        "query": "员工病假最多几天？",
-        "file_path": "?",
-        "image_path": "?"
-      },
-      "confidence": 0.85
-    }
+将用户自然语言输入解析为结构化 JSON 合同，支持多意图：
+
+```json
+{
+  "intent": ["rag_qa"],
+  "slots": {
+    "query": "病假最多几天",
+    "file_path": "?",
+    "image_path": "?"
+  },
+  "confidence": 0.88
+}
+```
+
+**意图枚举（4 种）**：`rag_qa`（知识库问答）/ `data_agent`（数据分析）/ `vision_extract`（视觉提取）/ `general`（普通问答）
 
 ### 2. RAG 检索增强问答
 
-**工作流程：**
+```
+上传 PDF → PyMuPDF 加载 → RecursiveCharacterTextSplitter 切分
+       → DashScope Embedding 向量化 → Chroma 存储
+       → 相似度检索 top-k → 结合对话上下文 → LLM 生成带引用答案
+```
 
-1. 上传 PDF 文档并构建向量索引
-2. 用户提问时检索相关文档片段
-3. 结合检索结果生成回答
-4. 返回引用来源和页码
-
-**特点：**
-
-* 支持多文档管理
-* 引用来源可追溯
-* 可调节检索参数（k 值、相似度阈值）
+**特点**：支持多文档 collection 隔离、引用来源带页码可追溯、可配置检索参数（k 值、分块大小）。
 
 ### 3. 数据分析 Agent
 
-**工作流程：**
+```
+上传 CSV → 构造 DataFrame 元信息（shape/columns/dtypes/sample）
+       → LLM 生成 Pandas 代码 → exec 执行 → 捕获 stdout + 图表
+```
 
-1. 上传 CSV 数据文件
-2. 自然语言提问
-3. 自动生成 Pandas 代码
-4. 执行代码并返回结果
-5. 可选生成可视化图表
+**示例**：
+- 用户：「统计 furnishingstatus 各类别的数量并画条形图」
+- 生成：`df['furnishingstatus'].value_counts().plot(kind='bar')`
 
-**示例：**
-    用户：统计 furnishingstatus 各类别的数量并画条形图
-    生成代码：df['furnishingstatus'].value_counts().plot(kind='bar')
+> ⚠️ 安全提示：Agent 用 `exec` 执行 LLM 生成代码，生产环境建议替换为沙箱（Docker/RestrictedPython）。
 
 ### 4. 视觉信息提取
 
-**工作流程：**
+```
+上传图片 → 转 file:// 路径 → qwen-vl-max 识别 → 结构化 JSON contract
+       → 针对问题生成答案
+```
 
-1. 上传图片（PNG/JPG/WebP）
-2. 视觉模型理解图片内容
-3. 提取结构化 JSON 数据
-4. 结合问题生成回答
+**应用场景**：发票 OCR、表格提取、证件识别、截图分析。
 
-**应用场景：**
+### 5. 多轮对话记忆（v2.0 核心）
 
-* 发票金额识别
-* 表格数据提取
-* 证件信息识别
+这是 v2.0 相对 v1.0 的**关键升级**，解决了早期版本「刷新即丢、无上下文」的顽疾：
 
-* * *
+```
+早期消息 ──LLM 压缩──→ 摘要（≤200字，注入 prompt 前置）
+近期消息 ────────────→ 完整保留（Token 感知裁剪）
+全量历史 ────────────→ SQLite 持久化（永不丢失）
+```
 
-## 全链路 Trace
+**记忆策略**：
+- **Token 感知裁剪**：优先用 tiktoken 精确计数，从最新往回遍历保留近期消息
+- **两段式注入**：摘要（早期）+ 完整消息（近期），平衡上下文连贯性与 token 预算
+- **自动摘要触发**：消息数超阈值时，用 qwen-turbo 压缩前 60% 消息
+- **跨能力上下文**：RAG/Agent/Vision 均支持注入 `conversation_context`，支持多轮追问
 
-每个请求生成唯一的 `trace_id`，记录完整的处理流程：
-    {
-      "trace_id": "t-abc123",
-      "name": "rag_ask",
-      "events": [
-        {"stage": "retrieval", "ok": true, "ms": 120},
-        {"stage": "generation", "ok": true, "ms": 1800}
-      ],
-      "total_ms": 1920,
-      "ok": true
-    }
+---
 
-**优势：**
+## 🔌 API 接口
 
-* 精确定位性能瓶颈
-* 快速排查错误原因
-* 监控服务质量
+### 对话记忆管理（v2.0 新增）
 
-* * *
+| 方法 | 端点 | 说明 |
+|------|------|------|
+| POST | `/conversation/create` | 创建新对话，返回 `conversation_id` |
+| GET | `/conversation/{id}` | 获取完整对话（含全部消息） |
+| GET | `/conversation/{id}/history` | 获取裁剪后的历史（给 LLM 用） |
+| POST | `/conversation/{id}/summarize` | 手动生成/刷新摘要（`force=true` 强制重算） |
+| GET | `/conversations` | 列举所有对话（按更新时间倒序） |
+| DELETE | `/conversation/{id}` | 删除对话（级联删消息） |
+| POST | `/chat` | **统一对话入口**（意图识别 + 路由 + 记忆） |
+
+### 原子能力（向下兼容，均支持可选 `conversation_id`）
+
+| 方法 | 端点 | 说明 |
+|------|------|------|
+| GET | `/health` | 健康检查（含 env、api_key 状态） |
+| POST | `/intent/recognize` | 意图识别 |
+| POST | `/rag/ingest` | 导入 PDF 到向量库 |
+| POST | `/rag/ask` | RAG 问答（从已导入 collection 检索） |
+| POST | `/rag/ask_with_pdf` | 一次性 RAG（上传 PDF + 提问，不持久化） |
+| POST | `/agent/analyze` | 数据分析（上传 CSV + 自然语言） |
+| POST | `/vision/extract` | 图片信息提取（上传图片 + 问题） |
+
+### 统一对话入口示例
+
+```bash
+# 首次对话（无 conversation_id，自动创建）
+curl -X POST http://localhost:8000/chat \
+  -H "Content-Type: application/json" \
+  -d '{"question": "员工手册里病假最多几天？"}'
+
+# 多轮对话（带上返回的 conversation_id）
+curl -X POST http://localhost:8000/chat \
+  -H "Content-Type: application/json" \
+  -d '{"conversation_id": "abc123", "question": "那事假呢？"}'
+```
+
+---
+
+## ⚙️ 配置项说明
+
+所有配置项均可通过环境变量覆盖，定义在 `backend/config.py`。
+
+| 环境变量 | 默认值 | 说明 |
+|---------|--------|------|
+| `DASHSCOPE_API_KEY` | `""` | **必填**，通义千问密钥 |
+| `LLM_MODEL` | `qwen-max` | 主对话/RAG/Agent 模型 |
+| `INTENT_MODEL` | `qwen-turbo` | 意图识别模型（轻量省成本） |
+| `VISION_MODEL` | `qwen-vl-max` | 视觉模型 |
+| `EMBEDDING_MODEL` | `text-embedding-v2` | 向量嵌入模型 |
+| `CHROMA_PERSIST_DIR` | `.chroma` | 向量库根目录 |
+| `CHUNK_SIZE` / `CHUNK_OVERLAP` | `800` / `120` | RAG 分块参数 |
+| `RETRIEVAL_K` | `4` | RAG 检索条数 |
+| `MEMORY_DB_PATH` | `.memory/conversations.db` | SQLite 路径 |
+| `MEMORY_MAX_TOKENS` | `4000` | 历史注入 prompt 的 token 上限 |
+| `MEMORY_MAX_TURNS` | `20` | 保留的最近轮次上限 |
+| `MEMORY_SUMMARY_ENABLED` | `true` | 是否启用自动摘要 |
+| `MEMORY_SUMMARY_MODEL` | `qwen-turbo` | 摘要模型 |
+| `CONFIDENCE_THRESHOLD` | `0.65` | 意图低置信度阈值 |
+| `API_HOST` / `API_PORT` | `0.0.0.0` / `8000` | 后端监听 |
+| `ENV` | `development` | 环境标识 |
+
+---
+
+## 🔍 全链路 Trace
+
+每个请求生成唯一 `trace_id`，记录完整的分阶段处理流程：
+
+```json
+{
+  "trace_id": "t-abc123def4",
+  "name": "rag_ask",
+  "events": [
+    {"stage": "retrieval", "ok": true, "ms": 120, "duration_ms": 120},
+    {"stage": "generation", "ok": true, "ms": 1920, "duration_ms": 1800}
+  ],
+  "total_ms": 1920,
+  "ok": true
+}
+```
+
+**错误自动分类**：`config_error` / `input_error` / `timeout` / `rate_limit` / `system_error`，便于快速定位问题域。
+
+---
 
 ## 💡 使用场景
 
-### 企业知识库问答
+| 场景 | 说明 |
+|------|------|
+| **企业知识库问答** | 上传员工手册/技术文档，自然语言提问，答案带引用页码 |
+| **业务数据分析** | 上传业务 CSV，自然语言查询，自动生成图表 |
+| **文档信息提取** | 上传发票/合同/证件，自动提取关键字段为结构化数据 |
+| **多轮连续对话** | 跨轮次的追问与上下文延续（「那事假呢？」「画成饼图」） |
 
-* 上传员工手册、技术文档
-* 自然语言提问获取答案
-* 带引用来源，可追溯
+---
 
-### 数据分析助手
+## 📈 性能指标
 
-* 上传业务数据 CSV
-* 用自然语言查询数据
-* 自动生成图表和报告
+| 指标 | 参考 |
+|------|------|
+| 意图识别响应 | < 1 秒（qwen-turbo） |
+| RAG 检索 + 生成 | < 3 秒 |
+| 数据分析生成 | < 10 秒（复杂查询可能更长） |
+| 视觉提取 | < 5 秒 |
+| 多轮对话记忆裁剪 | 毫秒级（SQLite + 内存计算） |
 
-### 文档信息提取
-
-* 上传发票、合同、证件
-* 自动提取关键字段
-* 结构化数据存储
-
-* * *
-
-## 📊 性能指标
-
-* **意图识别准确率**: > 85%（取决于 LLM 模型）
-* **RAG 检索响应时间**: < 2 秒
-* **数据分析生成时间**: < 10 秒（复杂查询可能更长）
-* **视觉提取响应时间**: < 5 秒
-
-* * *
+---
 
 ## 🛡️ 安全与合规
 
-* ✅ API Key 通过环境变量管理，不硬编码
-* ✅ CORS 配置支持跨域访问
-* ✅ 文件上传类型校验
-* ✅ 请求超时控制
-* ✅ 全链路日志记录
+- ✅ API Key 通过环境变量管理，不硬编码（`.env` 已 gitignore）
+- ✅ CORS 配置支持跨域访问
+- ✅ 文件上传类型校验
+- ✅ 全链路日志记录与错误分类
+- ⚠️ Agent `exec` 执行未沙箱化（生产环境待加固，详见 `agent_service.py`）
 
-* * *
+---
 
-## 📈 未来规划
+## 📐 设计文档
 
-* [ ] 支持更多 LLM 模型（GPT-4、Claude 等）
-* [ ] 增加向量数据库选项（Milvus、Pinecone）
-* [ ] 用户认证与权限管理
-* [ ] 对话历史管理
-* [ ] 多轮对话支持
-* [ ] 流式输出（SSE）
-* [ ] Docker 容器化部署
-* [ ] Kubernetes 编排
+| 文档 | 说明 |
+|------|------|
+| [`docs/PROJECT_INDEX.md`](docs/PROJECT_INDEX.md) | 项目索引，新人上手导航（一篇文章看懂全局） |
+| [`docs/memory-refactor-v2.md`](docs/memory-refactor-v2.md) | v2.0 多轮对话记忆重构完整设计文档 |
+| [`docs/intent-cascade-design.md`](docs/intent-cascade-design.md) | 意图识别三层级联优化方案 |
 
-* * *
+---
 
-## 贡献指南
+## 🗺️ 后续规划
 
-欢迎贡献代码、报告问题或提出建议！
+- [ ] 意图识别级联优化（规则快通道 + Embedding 匹配 + 低置信兜底，见设计文档）
+- [ ] Agent 代码执行沙箱化（Docker / RestrictedPython）
+- [ ] 引入 Redis 缓存层（热对话缓存 + 计算结果复用）
+- [ ] 流式输出（SSE）支持
+- [ ] 用户认证与权限管理
+- [ ] Docker 容器化部署
 
-1. Fork 本仓库
-2. 创建功能分支 (`git checkout -b feature/AmazingFeature`)
-3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
-4. 推送到分支 (`git push origin feature/AmazingFeature`)
-5. 开启 Pull Request
-
-* * *
+---
 
 ## 📄 许可证
 
-本项目采用 MIT 许可证 - 查看 [LICENSE](LICENSE) 文件了解详情。
+本项目采用 MIT 许可证。
 
-* * *
-
-## 📧 联系方式
-
-* **项目作者**: Your Name
-* **邮箱**: your.email@example.com
-* **项目地址**: https://github.com/yourusername/synapseai
-
-* * *
+---
 
 ## 🙏 致谢
 
-感谢以下开源项目：
+- [LangChain](https://www.langchain.com/) — AI 应用开发框架
+- [FastAPI](https://fastapi.tiangolo.com/) — 现代 Web API 框架
+- [Streamlit](https://streamlit.io/) — 数据应用框架
+- [ChromaDB](https://www.trychroma.com/) — 向量数据库
+- [DashScope](https://dashscope.aliyun.com/) — 通义千问 API
 
-* [LangChain](https://www.langchain.com/) - AI 应用开发框架
-* [FastAPI](https://fastapi.tiangolo.com/) - 现代 Web API 框架
-* [Streamlit](https://streamlit.io/) - 数据应用框架
-* [ChromaDB](https://www.trychroma.com/) - 向量数据库
-* [DashScope](https://dashscope.aliyun.com/) - 通义千问 API
-
-* * *
+---
 
 **Made with ❤️ and AI**

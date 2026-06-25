@@ -19,8 +19,8 @@ from typing import Any, Dict, Optional
 from langchain_community.chat_models import ChatTongyi
 from langchain_core.messages import HumanMessage
 
-from config import get_config
-from trace import Trace
+from backend.config import get_config
+from backend.trace import Trace
 
 
 def extract_json(text: str) -> str:
@@ -63,40 +63,48 @@ class VisionService:
         self,
         image_path: str,
         question: str,
+        conversation_context: str = "",
         trace: Optional[Trace] = None,
     ) -> Dict[str, Any]:
         """从图片中提取信息。
-        
+
         Args:
             image_path: 图片路径（本地文件）
             question: 用户的问题
+            conversation_context: 对话历史上下文
             trace: 可选的 Trace 实例
-            
+
         Returns:
             dict: {"answer": 答案, "contract": 结构化 JSON}
         """
         # Step 1: 构造 file:// 路径
         image_path = self._build_image_path(image_path)
-        
-        # Step 2: 调用 Vision 模型
+
+        # Step 2: 调用 Vision 模型（注入对话上下文）
+        conv_section = ""
+        if conversation_context:
+            conv_section = f"[对话上下文]\n以下是用户之前的对话，当前问题是此对话的延续：\n{conversation_context}\n\n"
+
         prompt = (
-            f"你是识图助手。请根据图片内容回答：{question}\n"
+            f"{conv_section}你是识图助手。请根据图片内容回答：{question}\n"
             '请严格输出 JSON：{"summary": "图片内容概述", "entities": ["识别出的实体"], "answer": "针对问题的答案"}'
         )
-        
+        if conversation_context:
+            prompt += "\n注意：用户的问题可能是对之前图片识别结果的追问，请结合对话上下文理解。"
+
         msg = HumanMessage(content=[
             {"text": prompt},
             {"image": image_path},
         ])
-        
+
         resp = self.vision_llm.invoke([msg])
-        
+
         if trace:
             trace.mark("vision_extract", True, {})
-        
+
         # Step 3: 提取 JSON
         text = resp.content[0]["text"] if isinstance(resp.content, list) else resp.content
-        
+
         try:
             obj = json.loads(extract_json(text))
         except json.JSONDecodeError as e:
@@ -107,10 +115,10 @@ class VisionService:
                 "answer": text,
                 "contract": {"raw": text},
             }
-        
+
         if trace:
             trace.mark("json_parse", True, {"keys": list(obj.keys())})
-        
+
         return {
             "answer": obj.get("answer", obj.get("summary", "")),
             "contract": obj,
