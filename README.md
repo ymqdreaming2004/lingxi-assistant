@@ -86,15 +86,34 @@ lingxi-intelligent-assistant/
 │   ├── intent-cascade-design.md      # 意图识别级联方案设计
 │   └── memory-refactor-v2.md         # v2.0 记忆重构完整文档
 │
+├── archive/                          # ⚠️ 历史参考代码（勿改）
+│   ├── main.py                       #   教学版 Capstone（历史参考）
+│   ├── chatbot.py                    #   早期单体版（历史参考）
+│   └── chatbot_copy.py               #   早期副本（历史参考）
+│
+├── scripts/                          # 🔧 工具脚本
+│   ├── check_db.py                   #   SQLite 调试工具
+│   ├── test01.py                     #   临时测试
+│   ├── render_cover.py               #   HTML→PDF 封面渲染
+│   ├── generate_report.py            #   PDF 报告生成（ReportLab）
+│   └── generate_docx.js              #   DOCX 报告生成（Node.js）
+│
+├── reports/                          # 📊 报告生成产物
+│   ├── assets/
+│   │   └── cover.html                #   封面 HTML 模板
+│   ├── cover.pdf / body.pdf          #   PDF 报告文件
+│   ├── Lingxi_Project_Report*.pdf    #   项目报告
+│   ├── 灵犀智助_设计报告.docx         #   设计报告
+│   └── chart_*.png / price_vs_area.png  # 数据分析图表
+│
 ├── .memory/                          # 运行时：SQLite 对话库（gitignore）
 │   └── conversations.db
 ├── .chroma/                          # 运行时：Chroma 向量库（gitignore）
 │
-├── chatbot.py / chatbot_copy.py      # ⚠️ 早期单体版（历史参考，勿改）
-├── main.py                           # ⚠️ 教学版 Capstone（历史参考）
-├── check_db.py                       # 🔧 数据库调试脚本
 ├── requirements.txt                  # 根级依赖（后端依赖并集）
 ├── pyproject.toml                    # Python 项目元信息
+├── package.json / package-lock.json  # Node.js 依赖（docx 生成）
+├── uv.lock                           # uv 锁文件
 ├── .gitignore
 └── README.md
 ```

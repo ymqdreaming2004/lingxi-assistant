@@ -1,8 +1,11 @@
 #!/usr/bin/env python
 """检查对话数据库内容"""
+import os
 import sqlite3
 
-db_path = r"D:\develop_softwares\k-ai\lingxi-intelligent-assistant\.memory\conversations.db"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_DIR = os.path.dirname(BASE_DIR)
+db_path = os.path.join(PROJECT_DIR, ".memory", "conversations.db")
 
 conn = sqlite3.connect(db_path)
 cursor = conn.cursor()

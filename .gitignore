@@ -1,24 +1,56 @@
-# 环境变量（绝对不能提交！）
+# 环境变量（绝对不能提交）
 .env
 *.env
 backend/.env
 frontend/.env
 
-# Python 缓存
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
 
 # 虚拟环境
 venv/
 .venv/
 env/
 
-# IDE 配置
+# 运行时数据（向量库、对话记忆）
+.chroma/
+.memory/
+
+# Node.js
+node_modules/
+
+# IDE
 .idea/
 .vscode/
+*.swp
+*.swo
 
-# 临时文件
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 日志与临时文件
 *.log
 *.tmp
-.DS_Store
+*.temp
+
+# 归档旧代码（已迁移到 backend/frontend）
+archive/
+
+# 生成的报告与图表（可用 scripts/ 重新生成）
+reports/
+chart_*.png
+price_vs_area.png
+
+# 个人文档
+简历优化建议.md
+
+# 测试脚本临时输出
+scripts/test01.py
